@@ -96,7 +96,7 @@ export default function RootLayout({
                   <ul className="inline-flex flex-wrap items-center gap-2 sm:gap-3 text-muted-foreground">
                     <li>
                       <a
-                        href="https://github.com/AlliotTech/ham-exam-web"
+                        href="https://github.com/pill4r/ham-vercel"
                         rel="nofollow"
                         className="hover:underline underline-offset-4 hover:text-foreground transition-colors"
                         aria-label="仓库地址"
