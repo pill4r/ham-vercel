@@ -6,12 +6,28 @@ import type { Grade } from "@/lib/srs";
 import type { SrsCardState } from "@/lib/srs";
 import { applyGrade as srsApplyGrade } from "@/lib/srs";
 import { questionKey } from "@/lib/question-key";
+import { shuffledIndices } from "@/lib/option-order";
 import {
   pendingGradeCount,
   submitGrade,
 } from "@/lib/review-sync";
 
 export const DEFAULT_DAILY_NEW = 20;
+
+// 选项乱序表（模块级非响应式，会话内稳定；startSession 清空重新洗牌）
+const displayOrders = new Map<string, number[]>();
+
+export function ensureReviewDisplayOrder(key: string, optionCount: number): number[] {
+  const existing = displayOrders.get(key);
+  if (existing && existing.length === optionCount) return existing;
+  const next = shuffledIndices(optionCount);
+  displayOrders.set(key, next);
+  return next;
+}
+
+export function getReviewDisplayOrder(key: string): number[] | undefined {
+  return displayOrders.get(key);
+}
 
 export type ReviewPhase =
   | "boot" // 等待题库与进度加载
@@ -117,6 +133,7 @@ export const useReviewStore = create<ReviewState>((set, get) => ({
 
   startSession: () => {
     const { bank, allQuestions, cards, dailyNewLimit } = get();
+    displayOrders.clear(); // 新一轮 → 重新洗牌选项
     const now = Date.now();
     const d = new Date();
     const startOfToday = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();

@@ -18,8 +18,6 @@ type Props = {
   onOpenChange: (v: boolean) => void;
   order: "sequential" | "random";
   onChangeOrder: (v: "sequential" | "random") => void;
-  showAnswer: boolean;
-  onChangeShowAnswer: (v: boolean) => void;
   showExplanation: boolean;
   onChangeShowExplanation: (v: boolean) => void;
 };
@@ -29,8 +27,6 @@ export function PracticeSettingsDialog({
   onOpenChange,
   order,
   onChangeOrder,
-  showAnswer,
-  onChangeShowAnswer,
   showExplanation,
   onChangeShowExplanation,
 }: Props) {
@@ -39,7 +35,7 @@ export function PracticeSettingsDialog({
       <DialogContent className="sm:max-w-[520px]">
         <DialogHeader>
           <DialogTitle>设置</DialogTitle>
-          <DialogDescription>题序、显示答案与快捷键说明</DialogDescription>
+          <DialogDescription>题序、答案解析与快捷键说明</DialogDescription>
         </DialogHeader>
         <div className="space-y-5">
           <div className="space-y-2">
@@ -54,18 +50,10 @@ export function PracticeSettingsDialog({
                 <Label htmlFor="order-seq">顺序</Label>
               </div>
               <div className="flex items-center space-x-2">
-                <RadioGroupItem value="random" id="order-rand" />
+                <RadioGroupItem value="order-rand" id="order-rand" />
                 <Label htmlFor="order-rand">随机</Label>
               </div>
             </RadioGroup>
-          </div>
-          <div className="flex items-center gap-2">
-            <Checkbox
-              id="show-ans"
-              checked={showAnswer}
-              onCheckedChange={(v) => onChangeShowAnswer(!!v)}
-            />
-            <Label htmlFor="show-ans">显示正确答案</Label>
           </div>
           <div className="flex items-center gap-2">
             <Checkbox
@@ -73,7 +61,7 @@ export function PracticeSettingsDialog({
               checked={showExplanation}
               onCheckedChange={(v) => onChangeShowExplanation(!!v)}
             />
-            <Label htmlFor="show-expl">显示答案解析</Label>
+            <Label htmlFor="show-expl">提交后显示答案解析</Label>
           </div>
           <Separator />
           <div className="space-y-2 text-sm">
@@ -87,14 +75,13 @@ export function PracticeSettingsDialog({
               <code className="px-2 py-0.5 rounded border bg-muted">1-9</code>
             </div>
             <div className="flex items-center justify-between">
-              <span>严格选择（多选，仅该项）</span>
-              <code className="px-2 py-0.5 rounded border bg-muted">Shift 或 Cmd（macOS） + 1-9</code>
-            </div>
-            <div className="flex items-center justify-between">
-              <span>打开搜索（仅顺序模式）</span>
+              <span>提交答案</span>
               <code className="px-2 py-0.5 rounded border bg-muted">Enter</code>
             </div>
           </div>
+          <p className="text-xs text-muted-foreground">
+            选项顺序每次练习随机打乱（字母随内容移动），避免记位置不记内容。
+          </p>
         </div>
       </DialogContent>
     </Dialog>

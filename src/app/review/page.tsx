@@ -12,6 +12,7 @@ import { QuestionCard } from "@/components/exam/question-card";
 import { ExplanationCard } from "@/components/common/ExplanationCard";
 import { QuestionProgressHeader } from "@/components/common/question-progress-header";
 import { GradeButtons } from "@/components/review/GradeButtons";
+import { applyDisplayOrder } from "@/lib/option-order";
 import { useNoSiteFooter } from "@/hooks/useNoSiteFooter";
 import { loadQuestionsWithVersion } from "@/lib/load-questions";
 import { questionKey } from "@/lib/question-key";
@@ -26,7 +27,7 @@ import {
 import type { GradeResponse, ReviewCardDto } from "@/types/review";
 import type { QuestionBankType, QuestionVersionId } from "@/types/question-bank";
 import { useAuthStore } from "@/store/auth";
-import { useReviewStore } from "@/store/review";
+import { useReviewStore, ensureReviewDisplayOrder, getReviewDisplayOrder } from "@/store/review";
 
 function isBank(v: string | null): v is QuestionBankType {
   return v === "A" || v === "B" || v === "C";
@@ -163,8 +164,15 @@ function ReviewClient() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mergeCard]);
 
-  // 键盘：答题时 1-9 选答案 / Enter 提交；评分时 1-4
+  // 键盘：答题时 1-9 选答案（按显示顺序）/ Enter 提交；评分时 1-4
   const currentQuestion = store.currentQuestion();
+  const currentQKey = currentQuestion ? questionKey(bank, currentQuestion) : "";
+  const displayOrder = currentQuestion
+    ? ensureReviewDisplayOrder(currentQKey, currentQuestion.options.length)
+    : undefined;
+  const displayQuestion = currentQuestion
+    ? applyDisplayOrder(currentQuestion, displayOrder)
+    : null;
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       const s = useReviewStore.getState();
@@ -175,7 +183,9 @@ function ReviewClient() {
           const q = qk
             ? s.allQuestions.find((item) => questionKey(s.bank, item) === qk)
             : null;
-          const opt = q?.options[idx];
+          if (!q) return;
+          const ord = getReviewDisplayOrder(qk) ?? q.options.map((_, i) => i);
+          const opt = ord[idx] !== undefined ? q.options[ord[idx]] : undefined;
           if (opt) {
             e.preventDefault();
             s.selectOption(opt.key);
@@ -317,10 +327,10 @@ function ReviewClient() {
           }
           meta={`本轮 ${done + 1 <= queueTotal ? done + 1 : done}/${queueTotal} · 正确 ${sessionStats.correct}/${sessionStats.answered}`}
         />
-        {currentQuestion ? (
+        {displayQuestion ? (
           <>
             <QuestionCard
-              question={currentQuestion}
+              question={displayQuestion}
               index={done}
               total={queueTotal}
               selected={selected}
@@ -339,7 +349,7 @@ function ReviewClient() {
                 >
                   {lastCorrect ? "回答正确" : "回答错误"}
                 </div>
-                <ExplanationCard question={currentQuestion} />
+                <ExplanationCard question={displayQuestion} />
               </>
             ) : null}
           </>

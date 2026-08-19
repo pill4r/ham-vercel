@@ -18,6 +18,7 @@ import { PracticeSettingsDialog } from "@/components/practice/PracticeSettingsDi
 import { PracticeSearchDialog } from "@/components/practice/PracticeSearchDialog";
 import { MessageDialog } from "@/components/common/MessageDialog";
 import { ExplanationCard } from "@/components/common/ExplanationCard";
+import { applyDisplayOrder } from "@/lib/option-order";
 import {
   clearSavedStateWithVersion,
   loadLastMode,
@@ -30,7 +31,13 @@ import {
   shouldResume,
   type SavedState,
 } from "@/lib/practice-storage";
-import { usePracticeStore, type AnswersMap } from "@/store/practice";
+import {
+  usePracticeStore,
+  ensureDisplayOrder,
+  getDisplayOrders,
+  type AnswersMap,
+  type DisplayOrdersMap,
+} from "@/store/practice";
 
 const getKeyByStrategy = (q: QuestionItem | undefined, pos: number) => {
   if (!q) return `pos:${pos}`;
@@ -59,8 +66,8 @@ function PracticeClient() {
     questions,
     currentIndex,
     answers,
+    draft,
     order,
-    showAnswer,
     showExplanation,
     isLoading,
     loadBank,
@@ -68,8 +75,8 @@ function PracticeClient() {
     nextQuestion,
     prevQuestion,
     jumpToQuestion,
-    answer,
-    toggleShowAnswer,
+    setDraft,
+    submitDraft,
     toggleShowExplanation,
     reset,
     applySavedState,
@@ -125,8 +132,21 @@ function PracticeClient() {
   }, [versionParam, bankParam, allQuestions.length, order, isLoading]);
 
   const currentQuestion = questions[currentIndex];
-  const selectedAnswers = currentQuestion ? answers.get(getKeyByStrategy(currentQuestion, currentIndex)) || [] : [];
-  const percent = questions.length ? Math.round(((currentIndex + 1) / questions.length) * 100) : 0;
+  const currentKey = currentQuestion ? getKeyByStrategy(currentQuestion, currentIndex) : "";
+  const isSubmitted = currentKey ? answers.has(currentKey) : false;
+  const selectedAnswers = isSubmitted ? answers.get(currentKey) || [] : draft;
+  // 选项乱序：同一会话内稳定，新会话重新洗牌
+  const displayOrder = currentQuestion && currentKey
+    ? ensureDisplayOrder(currentKey, currentQuestion.options.length)
+    : undefined;
+  const displayQuestion = currentQuestion
+    ? applyDisplayOrder(currentQuestion, displayOrder)
+    : undefined;
+  const answeredCount = useMemo(
+    () => questions.filter((q, i) => answers.has(getKeyByStrategy(q, i))).length,
+    [questions, answers],
+  );
+  const percent = questions.length ? Math.round((answeredCount / questions.length) * 100) : 0;
 
   function handleSetOrder(nextOrder: "sequential" | "random") {
     setOrder(nextOrder);
@@ -141,22 +161,18 @@ function PracticeClient() {
     }
   }
 
-  function handleSetCurrentAnswer(newAnswer: string[]) {
-    if (!currentQuestion) return;
-    const key = getKeyByStrategy(currentQuestion, currentIndex);
-    answer(key, newAnswer);
-  }
-
   // Persist progress (sequential mode only)
   useEffect(() => {
     if (isLoading || order !== "sequential") return;
 
     const answersByPosition: (string[] | null)[] = [];
+    const displayOrdersByPosition: (number[] | null)[] = [];
     for (let i = 0; i < questions.length; i++) {
       const q = questions[i];
       const key = getKeyByStrategy(q, i);
       const ans = answers.get(key);
       answersByPosition.push(ans && ans.length > 0 ? [...ans] : null);
+      displayOrdersByPosition.push(getDisplayOrders().get(key) ?? null);
     }
 
     if (currentIndex === 0 && answersByPosition.filter(Boolean).length === 0) return;
@@ -166,20 +182,20 @@ function PracticeClient() {
     if (orderIndices.some((i) => i < 0)) return;
 
     const payload: SavedState = {
-      version: 2,
+      version: 3,
       bank: bankParam,
       versionId: versionParam || undefined,
       timestamp: Date.now(),
       index: currentIndex,
       order,
-      showAnswer,
       showExplanation,
       orderIndices,
       answersByPosition,
+      displayOrdersByPosition,
       total: allQuestions.length,
     };
     saveState(payload);
-  }, [versionParam, allQuestions, questions, currentIndex, answers, order, showAnswer, showExplanation, bankParam, isLoading]);
+  }, [versionParam, allQuestions, questions, currentIndex, answers, order, showExplanation, bankParam, isLoading]);
 
   // Search functionality
   const deferredJump = useDeferredValue(jumpInput);
@@ -195,7 +211,7 @@ function PracticeClient() {
       const item = questions[i];
       const jraw = (item.codes?.J || "").toUpperCase();
       const jParts = jraw ? jraw.split(",").map((s: string) => s.trim()) : [];
-      const byJ = jParts.some((p: string) => p.includes(jumpQueryUpper));
+      const byJ = jParts.some((p) => p.includes(jumpQueryUpper));
       const byText = item.question.toUpperCase().includes(jumpQueryUpper);
       if (byJ || byText) {
         results.push({ pos: i, j: jParts[0] || "-", text: item.question });
@@ -223,7 +239,7 @@ function PracticeClient() {
     });
     if (pos < 0) pos = questions.findIndex((q) => (q.codes?.J || "").toUpperCase().includes(raw));
     if (pos < 0) pos = questions.findIndex((q) => q.question.toUpperCase().includes(jumpInput.trim().toUpperCase()));
-    
+
     if (pos >= 0) {
       jumpToQuestion(pos);
     } else {
@@ -233,22 +249,25 @@ function PracticeClient() {
 
   function handleResume() {
     if (!pendingResume) return;
-    const { orderIndices, answersByPosition, index: savedIndex, showAnswer: savedShowAnswer } = pendingResume;
-    
+    const { orderIndices, answersByPosition, displayOrdersByPosition, index: savedIndex } = pendingResume;
+
     const reconstructed = orderIndices.map((origIdx) => allQuestions[origIdx]).filter(Boolean) as QuestionItem[];
     const restoredAnswers: AnswersMap = new Map();
+    const restoredDisplayOrders: DisplayOrdersMap = new Map();
     reconstructed.forEach((q, pos) => {
       const key = getKeyByStrategy(q, pos);
       const val = answersByPosition[pos];
       if (val && val.length) restoredAnswers.set(key, val);
+      const ord = displayOrdersByPosition?.[pos];
+      if (ord && ord.length) restoredDisplayOrders.set(key, ord);
     });
 
     applySavedState({
       order: 'sequential',
       questions: reconstructed,
       answers: restoredAnswers,
+      displayOrders: restoredDisplayOrders,
       currentIndex: Math.min(Math.max(savedIndex, 0), reconstructed.length - 1),
-      showAnswer: savedShowAnswer,
       showExplanation: pendingResume.showExplanation ?? true,
     });
 
@@ -268,26 +287,37 @@ function PracticeClient() {
   useQuestionShortcuts({
     onPrev: prevQuestion,
     onNext: nextQuestion,
-    onSelectDigit: (n, detail) => {
-      const opt = currentQuestion?.options?.[n - 1];
+    onSelectDigit: (n) => {
+      if (!displayQuestion || isSubmitted) return;
+      const opt = displayQuestion.options[n - 1];
       if (!opt) return;
-      if (currentQuestion?.type === "multiple") {
-        const isStrict = detail?.shiftKey === true || detail?.metaKey === true;
-        if (isStrict) {
-          handleSetCurrentAnswer([opt.key]);
-        } else {
-          const newSelection = new Set(selectedAnswers);
-          if (newSelection.has(opt.key)) newSelection.delete(opt.key);
-          else newSelection.add(opt.key);
-          handleSetCurrentAnswer(Array.from(newSelection));
-        }
+      if (displayQuestion.type === "multiple") {
+        const next = draft.includes(opt.key)
+          ? draft.filter((k) => k !== opt.key)
+          : [...draft, opt.key];
+        setDraft(next);
       } else {
-        handleSetCurrentAnswer([opt.key]);
+        setDraft([opt.key]);
       }
     },
-    enableEnterSearch: order === "sequential",
-    onEnterSearch: () => setSearchOpen(true),
   });
+
+  // Enter 提交当前答案
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key !== "Enter") return;
+      const node = e.target as HTMLElement | null;
+      const tag = node?.tagName?.toLowerCase();
+      if (tag === "input" || tag === "textarea" || node?.isContentEditable) return;
+      const state = usePracticeStore.getState();
+      if (!isSubmitted && state.draft.length > 0) {
+        e.preventDefault();
+        state.submitDraft();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isSubmitted]);
 
   useEffect(() => {
     if (autoHelpShownRef.current || typeof window === "undefined") return;
@@ -353,8 +383,6 @@ function PracticeClient() {
         onOpenChange={setSettingsOpen}
         order={order}
         onChangeOrder={handleSetOrder}
-        showAnswer={showAnswer}
-        onChangeShowAnswer={toggleShowAnswer}
         showExplanation={showExplanation}
         onChangeShowExplanation={toggleShowExplanation}
       />
@@ -369,23 +397,48 @@ function PracticeClient() {
         onJump={handleJump}
       />
 
-      <QuestionCard
-        index={currentIndex}
-        total={questions.length}
-        question={currentQuestion}
-        selected={selectedAnswers}
-        onChange={handleSetCurrentAnswer}
-        showImmediateAnswer={showAnswer}
-      />
-
-      {showExplanation ? (
-        <ExplanationCard question={currentQuestion} />
+      {displayQuestion ? (
+        <QuestionCard
+          index={currentIndex}
+          total={questions.length}
+          question={displayQuestion}
+          selected={selectedAnswers}
+          onChange={(next) => setDraft(next)}
+          showImmediateAnswer={isSubmitted}
+          readOnly={isSubmitted}
+        />
       ) : null}
+
+      {isSubmitted && showExplanation ? (
+        <ExplanationCard question={displayQuestion} />
+      ) : null}
+
+      {!isSubmitted ? (
+        <div className="flex justify-center">
+          <Button
+            size="lg"
+            className="min-w-48"
+            disabled={draft.length === 0}
+            onClick={() => submitDraft()}
+          >
+            提交答案
+          </Button>
+        </div>
+      ) : (
+        <div className="flex justify-center">
+          <Button variant="secondary" onClick={nextQuestion} disabled={currentIndex === questions.length - 1}>
+            下一题
+          </Button>
+        </div>
+      )}
+      <p className="text-center text-xs text-muted-foreground">
+        数字键 1-9 选择选项 · Enter 提交 · ←/→ 切换题目 · 选项顺序已随机（字母随内容走）
+      </p>
 
       <BottomBar
         statsNode={
             <>
-                题库：{bankParam} 类｜模式：{order === 'sequential' ? '顺序练习' : '随机练习'}｜进度：{currentIndex + 1} / {questions.length}
+                题库：{bankParam} 类｜模式：{order === 'sequential' ? '顺序练习' : '随机练习'}｜已答：{answeredCount} / {questions.length}
             </>
         }
         left={

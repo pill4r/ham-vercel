@@ -2,16 +2,16 @@ import type { QuestionBank } from "@/lib/load-questions";
 import type { QuestionVersionId } from "@/types/question-bank";
 
 export type SavedState = {
-  version: 2; // 升级版本号以支持版本信息
+  version: 3; // v3: 选项乱序表；提交制答题（answers 仅含已提交题）
   bank: QuestionBank;
-  versionId?: QuestionVersionId; // 新增版本ID字段，向后兼容
+  versionId?: QuestionVersionId;
   timestamp: number;
   index: number;
   order: "sequential" | "random";
-  showAnswer: boolean;
   showExplanation?: boolean;
   orderIndices: number[];
   answersByPosition: (string[] | null)[];
+  displayOrdersByPosition?: (number[] | null)[];
   total: number;
 };
 
@@ -32,7 +32,7 @@ export function loadSavedState(bank: string | null): SavedState | null {
     const raw = window.localStorage.getItem(storageKey(bank));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as SavedState;
-    if (parsed && (parsed.version >= 1 && parsed.version <= 2)) return parsed;
+    if (parsed && (parsed.version >= 1 && parsed.version <= 3)) return parsed;
     return null;
   } catch {
     return null;
@@ -46,7 +46,7 @@ export function loadSavedStateWithVersion(bank: string | null, versionId?: Quest
     const raw = window.localStorage.getItem(storageKey(bank, versionId));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as SavedState;
-    if (parsed && (parsed.version >= 1 && parsed.version <= 2)) return parsed;
+    if (parsed && (parsed.version >= 1 && parsed.version <= 3)) return parsed;
     return null;
   } catch {
     return null;
