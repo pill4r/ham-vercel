@@ -80,7 +80,7 @@ export function PracticeSettingsDialog({
             </div>
           </div>
           <p className="text-xs text-muted-foreground">
-            选项顺序每次练习随机打乱（字母随内容移动），避免记位置不记内容。
+            选项内容在 A/B/C/D 下随机换位，同一道题每次的答案字母可能不同，避免记选项而非内容。
           </p>
         </div>
       </DialogContent>

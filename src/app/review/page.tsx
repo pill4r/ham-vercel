@@ -12,7 +12,7 @@ import { QuestionCard } from "@/components/exam/question-card";
 import { ExplanationCard } from "@/components/common/ExplanationCard";
 import { QuestionProgressHeader } from "@/components/common/question-progress-header";
 import { GradeButtons } from "@/components/review/GradeButtons";
-import { applyDisplayOrder } from "@/lib/option-order";
+import { toDisplayQuestion } from "@/lib/option-order";
 import { useNoSiteFooter } from "@/hooks/useNoSiteFooter";
 import { loadQuestionsWithVersion } from "@/lib/load-questions";
 import { questionKey } from "@/lib/question-key";
@@ -167,12 +167,17 @@ function ReviewClient() {
   // 键盘：答题时 1-9 选答案（按显示顺序）/ Enter 提交；评分时 1-4
   const currentQuestion = store.currentQuestion();
   const currentQKey = currentQuestion ? questionKey(bank, currentQuestion) : "";
+  // 选项乱序：字母固定 A/B/C/…，内容在字母下随机换位（会话内稳定）
   const displayOrder = currentQuestion
     ? ensureReviewDisplayOrder(currentQKey, currentQuestion.options.length)
-    : undefined;
-  const displayQuestion = currentQuestion
-    ? applyDisplayOrder(currentQuestion, displayOrder)
+    : [];
+  const display = currentQuestion && displayOrder.length
+    ? toDisplayQuestion(currentQuestion, displayOrder)
     : null;
+  const displayQuestion = display?.question ?? null;
+  const displaySelected = display
+    ? selected.map(display.toDisplayLetter)
+    : selected;
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       const s = useReviewStore.getState();
@@ -333,10 +338,12 @@ function ReviewClient() {
               question={displayQuestion}
               index={done}
               total={queueTotal}
-              selected={selected}
+              selected={displaySelected}
               onChange={(next) => {
                 if (phase === "answering") {
-                  useReviewStore.setState({ selected: next });
+                  useReviewStore.setState({
+                    selected: display ? next.map(display.toOriginalKey) : next,
+                  });
                 }
               }}
               showImmediateAnswer={phase === "graded"}

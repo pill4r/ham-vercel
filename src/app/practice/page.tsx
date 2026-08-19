@@ -18,7 +18,7 @@ import { PracticeSettingsDialog } from "@/components/practice/PracticeSettingsDi
 import { PracticeSearchDialog } from "@/components/practice/PracticeSearchDialog";
 import { MessageDialog } from "@/components/common/MessageDialog";
 import { ExplanationCard } from "@/components/common/ExplanationCard";
-import { applyDisplayOrder } from "@/lib/option-order";
+import { toDisplayQuestion } from "@/lib/option-order";
 import {
   clearSavedStateWithVersion,
   loadLastMode,
@@ -134,14 +134,19 @@ function PracticeClient() {
   const currentQuestion = questions[currentIndex];
   const currentKey = currentQuestion ? getKeyByStrategy(currentQuestion, currentIndex) : "";
   const isSubmitted = currentKey ? answers.has(currentKey) : false;
+  // selectedAnswers 始终存原始选项键（判卷与存档用），显示时再映射为字母
   const selectedAnswers = isSubmitted ? answers.get(currentKey) || [] : draft;
-  // 选项乱序：同一会话内稳定，新会话重新洗牌
+  // 选项乱序：字母固定 A/B/C/…，内容在字母下随机换位；同一会话稳定，新会话重洗
   const displayOrder = currentQuestion && currentKey
     ? ensureDisplayOrder(currentKey, currentQuestion.options.length)
-    : undefined;
-  const displayQuestion = currentQuestion
-    ? applyDisplayOrder(currentQuestion, displayOrder)
-    : undefined;
+    : [];
+  const display = currentQuestion && displayOrder.length
+    ? toDisplayQuestion(currentQuestion, displayOrder)
+    : null;
+  const displayQuestion = display?.question;
+  const displaySelected = display
+    ? selectedAnswers.map(display.toDisplayLetter)
+    : selectedAnswers;
   const answeredCount = useMemo(
     () => questions.filter((q, i) => answers.has(getKeyByStrategy(q, i))).length,
     [questions, answers],
@@ -288,16 +293,17 @@ function PracticeClient() {
     onPrev: prevQuestion,
     onNext: nextQuestion,
     onSelectDigit: (n) => {
-      if (!displayQuestion || isSubmitted) return;
-      const opt = displayQuestion.options[n - 1];
+      if (!display || isSubmitted) return;
+      const opt = display.question.options[n - 1];
       if (!opt) return;
-      if (displayQuestion.type === "multiple") {
-        const next = draft.includes(opt.key)
-          ? draft.filter((k) => k !== opt.key)
-          : [...draft, opt.key];
+      const originalKey = display.toOriginalKey(opt.key);
+      if (display.question.type === "multiple") {
+        const next = draft.includes(originalKey)
+          ? draft.filter((k) => k !== originalKey)
+          : [...draft, originalKey];
         setDraft(next);
       } else {
-        setDraft([opt.key]);
+        setDraft([originalKey]);
       }
     },
   });
@@ -402,8 +408,12 @@ function PracticeClient() {
           index={currentIndex}
           total={questions.length}
           question={displayQuestion}
-          selected={selectedAnswers}
-          onChange={(next) => setDraft(next)}
+          selected={displaySelected}
+          onChange={(next) => {
+            if (!isSubmitted) {
+              setDraft(display ? next.map(display.toOriginalKey) : next);
+            }
+          }}
           showImmediateAnswer={isSubmitted}
           readOnly={isSubmitted}
         />
@@ -432,7 +442,7 @@ function PracticeClient() {
         </div>
       )}
       <p className="text-center text-xs text-muted-foreground">
-        数字键 1-9 选择选项 · Enter 提交 · ←/→ 切换题目 · 选项顺序已随机（字母随内容走）
+        数字键 1-9 选择选项 · Enter 提交 · ←/→ 切换题目 · 选项内容已随机换位（同一题的答案字母每次可能不同）
       </p>
 
       <BottomBar
