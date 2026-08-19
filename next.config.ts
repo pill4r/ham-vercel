@@ -32,7 +32,9 @@ const pwa = withPWA({
 	dest: "public",
 	disable: isDev,
 	register: true,
-	skipWaiting: false,
+	// 立即激活新版本：否则旧 SW 要等用户关掉所有标签页才更新，
+	// 硬刷新也无效，容易让人看到旧版以为"没部署上去"
+	skipWaiting: true,
 	sw: "sw.js",
 	// 注意：next-pwa v10 的 runtimeCaching 必须放在 workboxOptions 内，
 	// 放在顶层会被静默忽略（上游仓库的历史问题）。

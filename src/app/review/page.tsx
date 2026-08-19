@@ -22,7 +22,6 @@ import {
   loadCachedProgress,
   pendingGradeCount,
   setDailyNewLimit as persistDailyNewLimit,
-  getNewSeenToday,
 } from "@/lib/review-sync";
 import type { GradeResponse, ReviewCardDto } from "@/types/review";
 import type { QuestionBankType, QuestionVersionId } from "@/types/question-bank";
@@ -196,14 +195,22 @@ function ReviewClient() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  // ---- 统计信息 ----
+  // ---- 统计信息 ----（今日新卡数从服务端卡片数据计算，多设备一致）
   const now = Date.now();
+  const startOfToday = useMemo(() => {
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  }, []);
+  const newSeenToday = useMemo(
+    () => [...cards.values()].filter((c) => c.createdAt >= startOfToday).length,
+    [cards, startOfToday],
+  );
   const dueCount = useMemo(
     () =>
       [...cards.values()].filter((c) => c.state !== "new" && c.dueAt <= now).length,
     [cards, now],
   );
-  const newAllowance = Math.max(0, dailyNewLimit - getNewSeenToday(bank));
+  const newAllowance = Math.max(0, dailyNewLimit - newSeenToday);
   const nextQueueCount = useMemo(() => {
     const newKeys = new Set(
       allQuestions
@@ -468,7 +475,7 @@ function ReviewClient() {
               }}
             />
             <span className="text-xs text-muted-foreground">
-              今日已学新卡 {getNewSeenToday(bank)} 张
+              今日已学新卡 {newSeenToday} 张
             </span>
           </div>
 

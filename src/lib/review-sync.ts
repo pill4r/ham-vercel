@@ -5,14 +5,6 @@ import type { QuestionBankType } from "@/types/question-bank";
 
 const progressKey = (bank: QuestionBankType) => `review:progress:${bank}`;
 const pendingKey = "review:pendingGrades";
-const newCountKey = (bank: QuestionBankType, day: string) => `review:newSeen:${bank}:${day}`;
-
-export function localDay(date = new Date()): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
 
 // ---------- 进度缓存 ----------
 export function loadCachedProgress(bank: QuestionBankType): ReviewCardDto[] | null {
@@ -40,26 +32,6 @@ export async function fetchProgress(bank: QuestionBankType): Promise<ReviewCardD
     // 缓存失败不影响功能
   }
   return data.cards;
-}
-
-// ---------- 每日新卡计数（按设备本地日期，跨设备略有误差可接受） ----------
-export function getNewSeenToday(bank: QuestionBankType): number {
-  if (typeof window === "undefined") return 0;
-  try {
-    return Number(window.localStorage.getItem(newCountKey(bank, localDay())) || "0");
-  } catch {
-    return 0;
-  }
-}
-
-export function incNewSeenToday(bank: QuestionBankType, by = 1): void {
-  if (typeof window === "undefined") return;
-  try {
-    const cur = getNewSeenToday(bank);
-    window.localStorage.setItem(newCountKey(bank, localDay()), String(cur + by));
-  } catch {
-    // ignore
-  }
 }
 
 // ---------- 每日新卡限额 ----------

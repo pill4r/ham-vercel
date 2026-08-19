@@ -12,6 +12,7 @@ export type ReviewCardDto = {
   lastGrade: Grade | null;
   lastAnsweredCorrect: boolean | null;
   lastReviewedAt: number | null; // epoch ms
+  createdAt: number; // epoch ms，卡片首次学习时间（每日新卡计数用）
 };
 
 export type GradeRequest = {

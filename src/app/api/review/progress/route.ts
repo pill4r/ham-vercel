@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
     const db = getDb();
     const result = await db.query(
       `SELECT question_key, state, ease_factor, interval_days,
-              due_at, reps, lapses, last_grade, last_answered_correct, last_reviewed_at
+              due_at, reps, lapses, last_grade, last_answered_correct, last_reviewed_at, created_at
        FROM review_cards WHERE user_id = $1 AND bank = $2`,
       [user.id, bank],
     );
@@ -34,6 +34,7 @@ export async function GET(req: NextRequest) {
       lastAnsweredCorrect:
         r.last_answered_correct === null ? null : Boolean(r.last_answered_correct),
       lastReviewedAt: r.last_reviewed_at ? new Date(r.last_reviewed_at).getTime() : null,
+      createdAt: new Date(r.created_at).getTime(),
     }));
     return NextResponse.json({ cards });
   } catch (err) {

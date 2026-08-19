@@ -30,6 +30,7 @@ function toDto(r: Record<string, unknown>): ReviewCardDto {
     lastReviewedAt: r.last_reviewed_at
       ? new Date(r.last_reviewed_at as string).getTime()
       : null,
+    createdAt: new Date(r.created_at as string).getTime(),
   };
 }
 
@@ -101,7 +102,7 @@ export async function POST(req: NextRequest) {
          last_answered_correct = EXCLUDED.last_answered_correct,
          last_reviewed_at = EXCLUDED.last_reviewed_at
        RETURNING question_key, state, ease_factor, interval_days, due_at, reps,
-                 lapses, last_grade, last_answered_correct, last_reviewed_at`,
+                 lapses, last_grade, last_answered_correct, last_reviewed_at, created_at`,
       [
         user.id,
         bank,

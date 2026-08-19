@@ -7,8 +7,6 @@ import type { SrsCardState } from "@/lib/srs";
 import { applyGrade as srsApplyGrade } from "@/lib/srs";
 import { questionKey } from "@/lib/question-key";
 import {
-  getNewSeenToday,
-  incNewSeenToday,
   pendingGradeCount,
   submitGrade,
 } from "@/lib/review-sync";
@@ -120,13 +118,18 @@ export const useReviewStore = create<ReviewState>((set, get) => ({
   startSession: () => {
     const { bank, allQuestions, cards, dailyNewLimit } = get();
     const now = Date.now();
+    const d = new Date();
+    const startOfToday = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
     // 到期卡：按 dueAt 升序
     const due = [...cards.values()]
       .filter((c) => c.state !== "new" && c.dueAt <= now)
       .sort((a, b) => a.dueAt - b.dueAt)
       .map((c) => c.questionKey);
-    // 新卡：按题库顺序补足今日限额
-    const newAllowance = Math.max(0, dailyNewLimit - getNewSeenToday(bank));
+    // 新卡：按题库顺序补足今日限额（今日新学数从卡片数据计算）
+    const newSeenToday = [...cards.values()].filter(
+      (c) => c.createdAt >= startOfToday,
+    ).length;
+    const newAllowance = Math.max(0, dailyNewLimit - newSeenToday);
     const newKeys: string[] = [];
     for (const q of allQuestions) {
       if (newKeys.length >= newAllowance) break;
@@ -202,9 +205,8 @@ export const useReviewStore = create<ReviewState>((set, get) => ({
       lastGrade: grade,
       lastAnsweredCorrect: correct,
       lastReviewedAt: now,
+      createdAt: prev ? prev.createdAt : now,
     });
-
-    if (!prev) incNewSeenToday(state.bank);
 
     const stats: SessionStats = {
       answered: state.sessionStats.answered + 1,
