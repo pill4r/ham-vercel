@@ -100,7 +100,31 @@ export default function Home() {
 
           <div className="flex flex-wrap gap-3 relative">
             <Button
+              disabled={checking || !versionId}
+              onMouseEnter={() => {
+                if (!isAvailable || !versionId) return;
+                try {
+                  router.prefetch(`/review?version=${versionId}&bank=${bank}`);
+                } catch {}
+              }}
+              onClick={() => {
+                if (!isAvailable || !versionId) {
+                  showWarn(`题库 ${bank} 暂不可用或为空，请先构建数据集`);
+                  return;
+                }
+                const reviewHref = `/review?version=${versionId}&bank=${bank}`;
+                if (!me) {
+                  router.push(`/login?next=${encodeURIComponent(reviewHref)}`);
+                } else {
+                  router.push(reviewHref);
+                }
+              }}
+            >
+              记忆复习{me && reviewDue !== null ? `（${reviewDue} 张到期）` : me ? "" : "（需登录）"}
+            </Button>
+            <Button
               asChild
+              variant="secondary"
               disabled={checking || !versionId}
               onMouseEnter={() => {
                 if (!isAvailable || !versionId) return;
@@ -119,7 +143,7 @@ export default function Home() {
             </Button>
             <Button
               asChild
-              variant="secondary"
+              variant="outline"
               disabled={checking || !versionId}
               onMouseEnter={() => {
                 if (!isAvailable || !versionId) return;
@@ -135,24 +159,6 @@ export default function Home() {
               }}
             >
               <Link href={{ pathname: "/exam", query: { version: versionId, bank } }}>开始模拟考试</Link>
-            </Button>
-            <Button
-              variant="outline"
-              disabled={checking || !versionId}
-              onClick={() => {
-                if (!isAvailable || !versionId) {
-                  showWarn(`题库 ${bank} 暂不可用或为空，请先构建数据集`);
-                  return;
-                }
-                const reviewHref = `/review?version=${versionId}&bank=${bank}`;
-                if (!me) {
-                  router.push(`/login?next=${encodeURIComponent(reviewHref)}`);
-                } else {
-                  router.push(reviewHref);
-                }
-              }}
-            >
-              记忆复习{me && reviewDue !== null ? `（${reviewDue} 张到期）` : me ? "" : "（需登录）"}
             </Button>
             <Bubble open={warnOpen} onOpenChange={setWarnOpen}>{warnText}</Bubble>
           </div>

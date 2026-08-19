@@ -47,7 +47,8 @@ const initialState: PracticeState = {
   currentIndex: 0,
   answers: new Map(),
   order: 'sequential',
-  showAnswer: true,
+  // 默认不显示正确答案：作答时先自己判断，需要时在练习页设置里手动开启
+  showAnswer: false,
   showExplanation: true,
   isLoading: true,
 };
