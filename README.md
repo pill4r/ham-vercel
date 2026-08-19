@@ -46,6 +46,13 @@ pnpm start
 
 访问 `http://localhost:3000` 开始使用。
 
+## 部署到 Vercel
+
+本项目零配置即可部署到 Vercel，题库在构建时自动拉取生成。日常更新推荐连接
+GitHub 仓库，用 Vercel 的部署记录管理进度（推送即部署、PR 自动预览、一键回滚）。
+详见 [VERCEL-DEPLOY.md](./VERCEL-DEPLOY.md)。
+
+
 ### 数据集构建
 
 项目首次运行需要构建题库数据：
