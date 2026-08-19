@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Camera, Home, Moon, Sun } from "lucide-react";
 import { useTheme } from "@/components/common/theme-provider";
+import { UserMenu } from "@/components/common/UserMenu";
 import { Button } from "@/components/ui/button";
 
 export function Navigation() {
@@ -66,6 +67,7 @@ export function Navigation() {
                 </Button>
               );
             })}
+            <UserMenu />
             <Button
               variant="ghost"
               size="icon"

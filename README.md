@@ -52,6 +52,13 @@ pnpm start
 GitHub 仓库，用 Vercel 的部署记录管理进度（推送即部署、PR 自动预览、一键回滚）。
 详见 [VERCEL-DEPLOY.md](./VERCEL-DEPLOY.md)。
 
+## 记忆复习（Anki 式间隔重复）
+
+- 提交答案自动判卷，再按「忘记 / 困难 / 一般 / 简单」评分，SM-2 算法安排下次出现时间
+- 学习进度按用户保存在服务端（邮箱注册，多设备同步），离线评分自动排队补传
+- 需要配置 Postgres（Vercel Neon 集成），见 [VERCEL-DEPLOY.md](./VERCEL-DEPLOY.md)
+
+
 
 ### 数据集构建
 

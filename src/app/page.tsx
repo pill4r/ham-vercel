@@ -5,6 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import { bankAvailableWithVersion } from "@/lib/load-questions";
+import { fetchProgress } from "@/lib/review-sync";
+import { useAuthStore } from "@/store/auth";
 import { QuestionBankSelector } from "@/components/common/QuestionBankSelector";
 import { Bubble } from "@/components/common/Bubble";
 import { useRouter } from "next/navigation";
@@ -18,6 +20,34 @@ export default function Home() {
   const [isAvailable, setIsAvailable] = useState<boolean>(false);
   const [warnOpen, setWarnOpen] = useState(false);
   const [warnText, setWarnText] = useState<string>("");
+  const { me, status: authStatus, init: initAuth } = useAuthStore();
+  const [reviewDue, setReviewDue] = useState<number | null>(null);
+
+  useEffect(() => {
+    void initAuth();
+  }, [initAuth]);
+
+  // 已登录时拉取当前题库的到期数，展示在「记忆复习」按钮上
+  useEffect(() => {
+    if (authStatus !== "authenticated") {
+      setReviewDue(null);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const cards = await fetchProgress(bank);
+        if (!cancelled) {
+          setReviewDue(cards.filter((c) => c.state !== "new" && c.dueAt <= Date.now()).length);
+        }
+      } catch {
+        if (!cancelled) setReviewDue(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [authStatus, bank]);
 
   useEffect(() => {
     let cancelled = false;
@@ -68,7 +98,7 @@ export default function Home() {
           />
 
 
-          <div className="flex gap-3 relative">
+          <div className="flex flex-wrap gap-3 relative">
             <Button
               asChild
               disabled={checking || !versionId}
@@ -105,6 +135,24 @@ export default function Home() {
               }}
             >
               <Link href={{ pathname: "/exam", query: { version: versionId, bank } }}>开始模拟考试</Link>
+            </Button>
+            <Button
+              variant="outline"
+              disabled={checking || !versionId}
+              onClick={() => {
+                if (!isAvailable || !versionId) {
+                  showWarn(`题库 ${bank} 暂不可用或为空，请先构建数据集`);
+                  return;
+                }
+                const reviewHref = `/review?version=${versionId}&bank=${bank}`;
+                if (!me) {
+                  router.push(`/login?next=${encodeURIComponent(reviewHref)}`);
+                } else {
+                  router.push(reviewHref);
+                }
+              }}
+            >
+              记忆复习{me && reviewDue !== null ? `（${reviewDue} 张到期）` : me ? "" : "（需登录）"}
             </Button>
             <Bubble open={warnOpen} onOpenChange={setWarnOpen}>{warnText}</Bubble>
           </div>

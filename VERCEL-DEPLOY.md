@@ -46,9 +46,29 @@ vercel git connect https://github.com/<你的用户名>/ham-exam-web
 | 变量 | 说明 |
 | --- | --- |
 | `NEXT_PUBLIC_SITE_URL` | 站点完整 URL，用于 SEO metadata / og:url / sitemap。绑定自定义域名后记得更新并重新部署 |
+| `DATABASE_URL` | Postgres 连接串。通过 Vercel 控制台 Storage → Neon 集成创建后自动注入；本地开发写入 `.env.local` |
+| `AUTH_SECRET` | 登录会话 JWT 签名密钥（≥16 字符随机串），需手动设置到 Production 与 Preview |
 
-设置方法：`vercel env add NEXT_PUBLIC_SITE_URL production`（或网页控制台 Settings →
-Environment Variables）。
+设置方法：`vercel env add <NAME> production`（或网页控制台 Settings →
+Environment Variables）。Neon 集成会自动注入 `DATABASE_URL`。
+
+## 数据库初始化
+
+首次部署前对生产库执行一次（幂等）：
+
+```bash
+vercel env pull .env.production.local   # 拉取 Neon 注入的 DATABASE_URL
+npm run db:init                          # 建表（users / review_cards）
+```
+
+本地开发可用 Docker 起一个 Postgres，把 `DATABASE_URL` 写进 `.env.local`。
+
+## 记忆复习（Anki 式）模式
+
+- 调度算法 SM-2 纯函数在 `src/lib/srs.ts`，`npm run test:srs` 运行单元测试
+- 判卷在服务端完成（以部署包内题库 JSON 为准），卡片键 = 题号 + 题目内容哈希，
+  题库版本更新后进度自动延续
+- 离线可用：进度缓存到 localStorage，评分离线入队、联网自动同步（PWA）
 
 ## 中国大陆访问说明
 
