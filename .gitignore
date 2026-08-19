@@ -55,6 +55,11 @@ yarn-error.log*
 # vercel
 .vercel
 
+# Neon integration agent skills (local tooling artifacts)
+.agents/
+.claude/
+skills-lock.json
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
