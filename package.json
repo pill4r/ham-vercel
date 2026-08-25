@@ -13,7 +13,7 @@
     "deploy": "vercel deploy --yes",
     "deploy:prod": "vercel deploy --prod --yes",
     "db:init": "node ./scripts/db-init.mjs",
-    "test:srs": "node --test src/lib/srs.test.ts"
+    "test:srs": "node --test src/lib/srs/*.test.ts"
   },
   "dependencies": {
     "@radix-ui/react-checkbox": "^1.3.2",
@@ -36,6 +36,7 @@
     "react": "19.1.5",
     "react-dom": "19.1.5",
     "tailwind-merge": "^3.3.1",
+    "ts-fsrs": "^5.4.1",
     "zod": "^4.4.3",
     "zustand": "^5.0.7"
   },

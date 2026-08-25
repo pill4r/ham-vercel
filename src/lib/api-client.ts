@@ -37,3 +37,12 @@ export async function apiPost<T>(url: string, body?: unknown): Promise<T> {
   });
   return parse<T>(res);
 }
+
+export async function apiPut<T>(url: string, body?: unknown): Promise<T> {
+  const res = await fetch(url, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return parse<T>(res);
+}

@@ -3,7 +3,13 @@ import { z } from "zod";
 import { getSessionUser } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { gradeAnswer, isBank } from "@/lib/server/questions";
-import { applyGrade, initialCardState, type Grade } from "@/lib/srs";
+import {
+  applyGrade,
+  initialCardState,
+  isAlgorithmId,
+  type Grade,
+  type SrsCardState,
+} from "@/lib/srs";
 import type { ReviewCardDto } from "@/types/review";
 
 const bodySchema = z.object({
@@ -19,6 +25,9 @@ function toDto(r: Record<string, unknown>): ReviewCardDto {
     state: r.state as ReviewCardDto["state"],
     easeFactor: r.ease_factor as number,
     intervalDays: r.interval_days as number,
+    stability: r.stability as number,
+    difficulty: r.difficulty as number,
+    learningStep: r.learning_step as number,
     dueAt: new Date(r.due_at as string).getTime(),
     reps: r.reps as number,
     lapses: r.lapses as number,
@@ -27,9 +36,7 @@ function toDto(r: Record<string, unknown>): ReviewCardDto {
       r.last_answered_correct === null || r.last_answered_correct === undefined
         ? null
         : Boolean(r.last_answered_correct),
-    lastReviewedAt: r.last_reviewed_at
-      ? new Date(r.last_reviewed_at as string).getTime()
-      : null,
+    lastReviewedAt: r.last_reviewed_at ? new Date(r.last_reviewed_at as string).getTime() : null,
     createdAt: new Date(r.created_at as string).getTime(),
   };
 }
@@ -66,43 +73,62 @@ export async function POST(req: NextRequest) {
     const db = getDb();
     const now = Date.now();
 
+    const algoResult = await db.query("SELECT srs_algorithm FROM users WHERE id = $1", [user.id]);
+    const algorithmRaw = algoResult.rows[0]?.srs_algorithm;
+    const algorithm = isAlgorithmId(algorithmRaw) ? algorithmRaw : "sm2";
+
     const existing = await db.query(
-      `SELECT question_key, state, ease_factor, interval_days, due_at, reps, lapses
+      `SELECT question_key, state, ease_factor, interval_days, stability, difficulty,
+              learning_step, due_at, reps, lapses, last_reviewed_at
        FROM review_cards WHERE user_id = $1 AND bank = $2 AND question_key = $3`,
       [user.id, bank, questionKey],
     );
 
     const prevRow = existing.rows[0];
-    const prevState = prevRow
+    const prevState: SrsCardState = prevRow
       ? {
-          state: prevRow.state as "new" | "learning" | "review" | "relearning",
+          state: prevRow.state as SrsCardState["state"],
           easeFactor: prevRow.ease_factor,
           intervalDays: prevRow.interval_days,
+          stability: prevRow.stability,
+          difficulty: prevRow.difficulty,
+          learningStep: prevRow.learning_step,
           dueAt: new Date(prevRow.due_at).getTime(),
           reps: prevRow.reps,
           lapses: prevRow.lapses,
+          lastReviewedAt: prevRow.last_reviewed_at
+            ? new Date(prevRow.last_reviewed_at).getTime()
+            : null,
         }
       : initialCardState(now);
 
-    const next = applyGrade(prevState, grade, now);
+    const next = applyGrade(prevState, grade, now, {
+      algorithm,
+      seedKey: `${bank}:${questionKey}`,
+    });
 
     const upserted = await db.query(
       `INSERT INTO review_cards
-         (user_id, bank, question_key, state, ease_factor, interval_days, due_at,
+         (user_id, bank, question_key, state, ease_factor, interval_days,
+          stability, difficulty, learning_step, due_at,
           reps, lapses, last_grade, last_answered_correct, last_reviewed_at)
-       VALUES ($1,$2,$3,$4,$5,$6, $7,$8,$9,$10,$11,$12)
+       VALUES ($1,$2,$3,$4,$5,$6, $7,$8,$9,$10, $11,$12,$13,$14,$15)
        ON CONFLICT (user_id, bank, question_key) DO UPDATE SET
          state = EXCLUDED.state,
          ease_factor = EXCLUDED.ease_factor,
          interval_days = EXCLUDED.interval_days,
+         stability = EXCLUDED.stability,
+         difficulty = EXCLUDED.difficulty,
+         learning_step = EXCLUDED.learning_step,
          due_at = EXCLUDED.due_at,
          reps = EXCLUDED.reps,
          lapses = EXCLUDED.lapses,
          last_grade = EXCLUDED.last_grade,
          last_answered_correct = EXCLUDED.last_answered_correct,
          last_reviewed_at = EXCLUDED.last_reviewed_at
-       RETURNING question_key, state, ease_factor, interval_days, due_at, reps,
-                 lapses, last_grade, last_answered_correct, last_reviewed_at, created_at`,
+       RETURNING question_key, state, ease_factor, interval_days, stability, difficulty,
+                 learning_step, due_at, reps, lapses,
+                 last_grade, last_answered_correct, last_reviewed_at, created_at`,
       [
         user.id,
         bank,
@@ -110,6 +136,9 @@ export async function POST(req: NextRequest) {
         next.state,
         next.easeFactor,
         next.intervalDays,
+        next.stability,
+        next.difficulty,
+        next.learningStep,
         new Date(next.dueAt),
         next.reps,
         next.lapses,

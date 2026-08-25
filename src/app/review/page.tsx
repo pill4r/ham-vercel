@@ -12,6 +12,7 @@ import { QuestionCard } from "@/components/exam/question-card";
 import { ExplanationCard } from "@/components/common/ExplanationCard";
 import { QuestionProgressHeader } from "@/components/common/question-progress-header";
 import { GradeButtons } from "@/components/review/GradeButtons";
+import { AlgorithmSelector } from "@/components/review/AlgorithmSelector";
 import { toDisplayQuestion } from "@/lib/option-order";
 import { useNoSiteFooter } from "@/hooks/useNoSiteFooter";
 import { loadQuestionsWithVersion } from "@/lib/load-questions";
@@ -20,10 +21,13 @@ import {
   fetchProgress,
   flushPendingGrades,
   getDailyNewLimit,
+  loadCachedAlgorithm,
   loadCachedProgress,
   pendingGradeCount,
+  putSrsAlgorithm,
   setDailyNewLimit as persistDailyNewLimit,
 } from "@/lib/review-sync";
+import { ALGORITHMS, type AlgorithmId } from "@/lib/srs";
 import type { GradeResponse, ReviewCardDto } from "@/types/review";
 import type { QuestionBankType, QuestionVersionId } from "@/types/question-bank";
 import { useAuthStore } from "@/store/auth";
@@ -38,9 +42,7 @@ function ReviewClient() {
   const searchParams = useSearchParams();
   const bankParam = searchParams.get("bank");
   const bank: QuestionBankType = isBank(bankParam) ? bankParam : "A";
-  const versionParam = (searchParams.get("version") ?? undefined) as
-    | QuestionVersionId
-    | undefined;
+  const versionParam = (searchParams.get("version") ?? undefined) as QuestionVersionId | undefined;
 
   const { me, status: authStatus, init: initAuth } = useAuthStore();
   const store = useReviewStore();
@@ -67,9 +69,11 @@ function ReviewClient() {
     void initAuth();
   }, [initAuth]);
 
-  // 每日新卡限额（localStorage）
+  // 每日新卡限额与算法（localStorage 缓存兜底）
   useEffect(() => {
     store.setDailyNewLimit(getDailyNewLimit(20));
+    const cachedAlgo = loadCachedAlgorithm();
+    if (cachedAlgo) store.setAlgorithm(cachedAlgo);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -114,7 +118,8 @@ function ReviewClient() {
       try {
         const fresh = await fetchProgress(bank);
         if (!cancelled) {
-          store.setCards(fresh);
+          store.setCards(fresh.cards);
+          store.setAlgorithm(fresh.algorithm);
           store.setPhase("ready");
           setOfflineMode(false);
         }
@@ -141,14 +146,11 @@ function ReviewClient() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authStatus, bank, allQuestions.length]);
 
-  const mergeCard = useCallback(
-    (card: ReviewCardDto) => {
-      const map = new Map(useReviewStore.getState().cards);
-      map.set(card.questionKey, card);
-      useReviewStore.setState({ cards: map });
-    },
-    [],
-  );
+  const mergeCard = useCallback((card: ReviewCardDto) => {
+    const map = new Map(useReviewStore.getState().cards);
+    map.set(card.questionKey, card);
+    useReviewStore.setState({ cards: map });
+  }, []);
 
   // 网络恢复后自动同步
   useEffect(() => {
@@ -164,6 +166,21 @@ function ReviewClient() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mergeCard]);
 
+  // 切换调度算法：服务端换算全部卡片后，重拉进度
+  const switchAlgorithm = useCallback(
+    async (algorithm: AlgorithmId) => {
+      await putSrsAlgorithm(algorithm);
+      useReviewStore.getState().setAlgorithm(algorithm);
+      try {
+        const fresh = await fetchProgress(bank);
+        useReviewStore.getState().setCards(fresh.cards);
+      } catch {
+        // 进度刷新失败不影响设置生效（下次进入页面会重新拉取）
+      }
+    },
+    [bank],
+  );
+
   // 键盘：答题时 1-9 选答案（按显示顺序）/ Enter 提交；评分时 1-4
   const currentQuestion = store.currentQuestion();
   const currentQKey = currentQuestion ? questionKey(bank, currentQuestion) : "";
@@ -171,13 +188,12 @@ function ReviewClient() {
   const displayOrder = currentQuestion
     ? ensureReviewDisplayOrder(currentQKey, currentQuestion.options.length)
     : [];
-  const display = currentQuestion && displayOrder.length
-    ? toDisplayQuestion(currentQuestion, displayOrder)
-    : null;
+  const display =
+    currentQuestion && displayOrder.length
+      ? toDisplayQuestion(currentQuestion, displayOrder)
+      : null;
   const displayQuestion = display?.question ?? null;
-  const displaySelected = display
-    ? selected.map(display.toDisplayLetter)
-    : selected;
+  const displaySelected = display ? selected.map(display.toDisplayLetter) : selected;
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       const s = useReviewStore.getState();
@@ -185,9 +201,7 @@ function ReviewClient() {
         const idx = Number(e.key) - 1;
         if (s.phase === "answering") {
           const qk = s.queue[s.queueIndex];
-          const q = qk
-            ? s.allQuestions.find((item) => questionKey(s.bank, item) === qk)
-            : null;
+          const q = qk ? s.allQuestions.find((item) => questionKey(s.bank, item) === qk) : null;
           if (!q) return;
           const ord = getReviewDisplayOrder(qk) ?? q.options.map((_, i) => i);
           const opt = ord[idx] !== undefined ? q.options[ord[idx]] : undefined;
@@ -221,8 +235,7 @@ function ReviewClient() {
     [cards, startOfToday],
   );
   const dueCount = useMemo(
-    () =>
-      [...cards.values()].filter((c) => c.state !== "new" && c.dueAt <= now).length,
+    () => [...cards.values()].filter((c) => c.state !== "new" && c.dueAt <= now).length,
     [cards, now],
   );
   const newAllowance = Math.max(0, dailyNewLimit - newSeenToday);
@@ -241,9 +254,7 @@ function ReviewClient() {
   }, [cards, allQuestions, newAllowance, bank, now]);
   const learnedCount = cards.size;
   const nextDueAt = useMemo(() => {
-    const future = [...cards.values()]
-      .filter((c) => c.dueAt > now)
-      .map((c) => c.dueAt);
+    const future = [...cards.values()].filter((c) => c.dueAt > now).map((c) => c.dueAt);
     return future.length ? Math.min(...future) : null;
   }, [cards, now]);
 
@@ -318,9 +329,7 @@ function ReviewClient() {
   if (phase === "answering" || phase === "graded") {
     const done = Math.max(0, queueTotal - (queue.length - queueIndex));
     const percent = queueTotal > 0 ? Math.round((done / queueTotal) * 100) : 0;
-    const cardState = currentQuestion
-      ? cards.get(questionKey(bank, currentQuestion))
-      : undefined;
+    const cardState = currentQuestion ? cards.get(questionKey(bank, currentQuestion)) : undefined;
     return (
       <main className="container mx-auto px-4 py-6 max-w-3xl space-y-4">
         <QuestionProgressHeader
@@ -372,14 +381,14 @@ function ReviewClient() {
               >
                 提交答案
               </Button>
-              <p className="text-xs text-muted-foreground">
-                数字键 1-9 选择选项 · Enter 提交
-              </p>
+              <p className="text-xs text-muted-foreground">数字键 1-9 选择选项 · Enter 提交</p>
             </div>
           ) : (
             <div className="flex flex-col items-center gap-2">
               <GradeButtons
                 card={cardState}
+                algorithm={store.algorithm}
+                seedKey={`${bank}:${currentQKey}`}
                 suggestedGrade={lastCorrect === false ? 1 : null}
                 onGrade={(g) => store.applyGrade(g)}
               />
@@ -491,9 +500,7 @@ function ReviewClient() {
                 }
               }}
             />
-            <span className="text-xs text-muted-foreground">
-              今日已学新卡 {newSeenToday} 张
-            </span>
+            <span className="text-xs text-muted-foreground">今日已学新卡 {newSeenToday} 张</span>
           </div>
 
           {offlineMode ? (
@@ -502,11 +509,14 @@ function ReviewClient() {
             </p>
           ) : null}
 
+          <AlgorithmSelector
+            algorithm={store.algorithm}
+            disabled={offlineMode}
+            onSwitch={switchAlgorithm}
+          />
+
           <div className="flex gap-3">
-            <Button
-              disabled={syncing || nextQueueCount === 0}
-              onClick={() => store.startSession()}
-            >
+            <Button disabled={syncing || nextQueueCount === 0} onClick={() => store.startSession()}>
               {nextQueueCount > 0 ? `开始复习（${nextQueueCount} 张）` : "今日已复习完"}
             </Button>
             {offlineCount > 0 ? (
@@ -529,8 +539,8 @@ function ReviewClient() {
             </Button>
           </div>
           <p className="text-xs text-muted-foreground">
-            像 Anki 一样：提交答案自动判卷，再按「忘记 / 困难 / 一般 / 简单」评分，
-            算法（SM-2）会安排每道题下次出现的时间。
+            像 Anki 一样：提交答案自动判卷，再按「忘记 / 困难 / 一般 / 简单」评分， 当前算法（
+            {ALGORITHMS[store.algorithm].name}）会安排每道题下次出现的时间。
           </p>
         </CardContent>
       </Card>

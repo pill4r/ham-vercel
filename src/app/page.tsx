@@ -36,7 +36,7 @@ export default function Home() {
     let cancelled = false;
     (async () => {
       try {
-        const cards = await fetchProgress(bank);
+        const { cards } = await fetchProgress(bank);
         if (!cancelled) {
           setReviewDue(cards.filter((c) => c.state !== "new" && c.dueAt <= Date.now()).length);
         }
@@ -97,7 +97,6 @@ export default function Home() {
             disabled={checking}
           />
 
-
           <div className="flex flex-wrap gap-3 relative">
             <Button
               disabled={checking || !versionId}
@@ -120,7 +119,8 @@ export default function Home() {
                 }
               }}
             >
-              记忆复习{me && reviewDue !== null ? `（${reviewDue} 张到期）` : me ? "" : "（需登录）"}
+              记忆复习
+              {me && reviewDue !== null ? `（${reviewDue} 张到期）` : me ? "" : "（需登录）"}
             </Button>
             <Button
               asChild
@@ -139,7 +139,9 @@ export default function Home() {
                 }
               }}
             >
-              <Link href={{ pathname: "/practice", query: { version: versionId, bank } }}>开始练习</Link>
+              <Link href={{ pathname: "/practice", query: { version: versionId, bank } }}>
+                开始练习
+              </Link>
             </Button>
             <Button
               asChild
@@ -158,9 +160,13 @@ export default function Home() {
                 }
               }}
             >
-              <Link href={{ pathname: "/exam", query: { version: versionId, bank } }}>开始模拟考试</Link>
+              <Link href={{ pathname: "/exam", query: { version: versionId, bank } }}>
+                开始模拟考试
+              </Link>
             </Button>
-            <Bubble open={warnOpen} onOpenChange={setWarnOpen}>{warnText}</Bubble>
+            <Bubble open={warnOpen} onOpenChange={setWarnOpen}>
+              {warnText}
+            </Bubble>
           </div>
         </CardContent>
       </Card>

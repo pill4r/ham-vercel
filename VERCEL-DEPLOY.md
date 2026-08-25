@@ -54,18 +54,28 @@ Environment Variables）。Neon 集成会自动注入 `DATABASE_URL`。
 
 ## 数据库初始化
 
-首次部署前对生产库执行一次（幂等）：
+首次部署前对生产库执行一次（幂等，已部署过的库升级时也要重跑一次以应用新列）：
 
 ```bash
 vercel env pull .env.production.local   # 拉取 Neon 注入的 DATABASE_URL
-npm run db:init                          # 建表（users / review_cards）
+npm run db:init                          # 建表 + 迁移（FSRS 字段、用户算法设置列）
 ```
+
+迁移说明：`review_cards` 新增 `stability`/`difficulty`/`learning_step` 列；
+`users` 新增 `srs_algorithm` 列——存量用户自动置为 `sm2`（保持原行为），
+新注册用户默认 `fsrs`（与新版 Anki 一致）。
 
 本地开发可用 Docker 起一个 Postgres，把 `DATABASE_URL` 写进 `.env.local`。
 
 ## 记忆复习（Anki 式）模式
 
-- 调度算法 SM-2 纯函数在 `src/lib/srs.ts`，`npm run test:srs` 运行单元测试
+- 双调度算法（均忠实复刻 Anki，纯函数、无副作用）：
+  - `src/lib/srs/sm2.ts` —— Anki V3 经典调度器（SM-2 变体，默认牌组参数）
+  - `src/lib/srs/fsrs.ts` —— FSRS-6（ts-fsrs 提供记忆态数学，目标留存率 0.9）
+  - 两者共用 Anki 式学习步进（1m/10m、再学习 10m）与间隔 fuzz（`fuzz.ts`）
+- 用户可在复习页选择算法并随时切换，切换时按 Anki 官方公式自动换算进度
+  （`convert.ts`，fsrs-rs `memory_state_from_sm2` 及其逆），不丢卡片
+- `npm run test:srs` 运行单元测试（`src/lib/srs/`）
 - 判卷在服务端完成（以部署包内题库 JSON 为准），卡片键 = 题号 + 题目内容哈希，
   题库版本更新后进度自动延续
 - 离线可用：进度缓存到 localStorage，评分离线入队、联网自动同步（PWA）

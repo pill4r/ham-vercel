@@ -1,43 +1,52 @@
 "use client";
 
 import type { ReviewCardDto } from "@/types/review";
-import type { Grade } from "@/lib/srs";
-import { formatInterval, previewIntervals, type SrsCardState } from "@/lib/srs";
+import type { AlgorithmId, Grade } from "@/lib/srs";
+import { formatInterval, initialCardState, previewIntervals, type SrsCardState } from "@/lib/srs";
 import { Button } from "@/components/ui/button";
 
 type Props = {
   card: ReviewCardDto | undefined;
+  algorithm: AlgorithmId;
+  seedKey: string; // `bank:questionKey`，保证预览与服务端一致
   suggestedGrade: Grade | null; // 答错时推荐「忘记」
   onGrade: (grade: Grade) => void;
 };
 
 const gradeMeta: Record<Grade, { label: string; hint: string; className: string }> = {
-  1: { label: "忘记", hint: "1", className: "border-destructive/40 text-destructive hover:bg-destructive/10" },
+  1: {
+    label: "忘记",
+    hint: "1",
+    className: "border-destructive/40 text-destructive hover:bg-destructive/10",
+  },
   2: { label: "困难", hint: "2", className: "" },
   3: { label: "一般", hint: "3", className: "" },
   4: { label: "简单", hint: "4", className: "" },
 };
 
-export function GradeButtons({ card, suggestedGrade, onGrade }: Props) {
-  const now = Date.now();
-  const srsState: SrsCardState = card
+function dtoToSrs(card: ReviewCardDto | undefined, now: number): SrsCardState {
+  return card
     ? {
         state: card.state,
         easeFactor: card.easeFactor,
+        stability: card.stability,
+        difficulty: card.difficulty,
         intervalDays: card.intervalDays,
+        learningStep: card.learningStep,
         dueAt: card.dueAt,
         reps: card.reps,
         lapses: card.lapses,
+        lastReviewedAt: card.lastReviewedAt,
       }
-    : {
-        state: "new",
-        easeFactor: 2.5,
-        intervalDays: 0,
-        dueAt: now,
-        reps: 0,
-        lapses: 0,
-      };
-  const previews = previewIntervals(srsState, now);
+    : initialCardState(now);
+}
+
+export function GradeButtons({ card, algorithm, seedKey, suggestedGrade, onGrade }: Props) {
+  const now = Date.now();
+  const previews = previewIntervals(dtoToSrs(card, now), now, {
+    algorithm,
+    seedKey,
+  });
 
   return (
     <div className="grid grid-cols-4 gap-2" role="group" aria-label="评分">

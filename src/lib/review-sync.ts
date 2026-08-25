@@ -1,9 +1,17 @@
 // 复习进度同步：远端拉取 + localStorage 缓存 + 离线评分队列
-import { apiGet, apiPost } from "@/lib/api-client";
-import type { GradeRequest, GradeResponse, ReviewCardDto } from "@/types/review";
+import { apiGet, apiPost, apiPut } from "@/lib/api-client";
+import type {
+  AlgorithmResponse,
+  GradeRequest,
+  GradeResponse,
+  ProgressResponse,
+  ReviewCardDto,
+} from "@/types/review";
+import type { AlgorithmId } from "@/lib/srs";
 import type { QuestionBankType } from "@/types/question-bank";
 
 const progressKey = (bank: QuestionBankType) => `review:progress:${bank}`;
+const algorithmKey = "review:algorithm";
 const pendingKey = "review:pendingGrades";
 
 // ---------- 进度缓存 ----------
@@ -19,19 +27,41 @@ export function loadCachedProgress(bank: QuestionBankType): ReviewCardDto[] | nu
   }
 }
 
-export async function fetchProgress(bank: QuestionBankType): Promise<ReviewCardDto[]> {
-  const data = await apiGet<{ cards: ReviewCardDto[] }>(
-    `/api/review/progress?bank=${bank}`,
-  );
+export function loadCachedAlgorithm(): AlgorithmId | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(algorithmKey);
+    return raw === "sm2" || raw === "fsrs" ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchProgress(bank: QuestionBankType): Promise<ProgressResponse> {
+  const data = await apiGet<ProgressResponse>(`/api/review/progress?bank=${bank}`);
   try {
     window.localStorage.setItem(
       progressKey(bank),
       JSON.stringify({ cards: data.cards, fetchedAt: Date.now() }),
     );
+    window.localStorage.setItem(algorithmKey, data.algorithm);
   } catch {
     // 缓存失败不影响功能
   }
-  return data.cards;
+  return data;
+}
+
+// ---------- 调度算法 ----------
+export async function putSrsAlgorithm(algorithm: AlgorithmId): Promise<AlgorithmId> {
+  const data = await apiPut<AlgorithmResponse>("/api/review/algorithm", {
+    algorithm,
+  });
+  try {
+    window.localStorage.setItem(algorithmKey, data.algorithm);
+  } catch {
+    // ignore
+  }
+  return data.algorithm;
 }
 
 // ---------- 每日新卡限额 ----------
@@ -50,7 +80,10 @@ export function getDailyNewLimit(defaultValue: number): number {
 export function setDailyNewLimit(value: number): void {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem("review:dailyNewLimit", String(Math.max(0, Math.min(200, Math.floor(value)))));
+    window.localStorage.setItem(
+      "review:dailyNewLimit",
+      String(Math.max(0, Math.min(200, Math.floor(value)))),
+    );
   } catch {
     // ignore
   }
