@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
-import { LogIn, LogOut, User } from "lucide-react";
+import { BarChart3, LogIn, LogOut, Settings, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuthStore } from "@/store/auth";
 
@@ -40,6 +40,16 @@ export function UserMenu() {
       >
         <User className="h-4 w-4" />
         <span className="hidden sm:block max-w-28 truncate">{emailLocal}</span>
+      </Button>
+      <Button variant="ghost" size="icon" asChild aria-label="复习统计" title="复习统计">
+        <Link href="/stats">
+          <BarChart3 className="h-4 w-4" />
+        </Link>
+      </Button>
+      <Button variant="ghost" size="icon" asChild aria-label="设置" title="设置">
+        <Link href="/settings">
+          <Settings className="h-4 w-4" />
+        </Link>
       </Button>
       <Button
         variant="ghost"

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { getSessionUser } from "@/lib/server/auth";
+import { getExistingSessionUser } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { convertCardState, isAlgorithmId, type SrsCardState } from "@/lib/srs";
 
@@ -16,7 +16,7 @@ async function getCurrentAlgorithm(userId: string): Promise<"sm2" | "fsrs"> {
 }
 
 export async function GET() {
-  const user = await getSessionUser();
+  const user = await getExistingSessionUser();
   if (!user) {
     return NextResponse.json({ error: "未登录" }, { status: 401 });
   }
@@ -29,7 +29,7 @@ export async function GET() {
 }
 
 export async function PUT(req: NextRequest) {
-  const user = await getSessionUser();
+  const user = await getExistingSessionUser();
   if (!user) {
     return NextResponse.json({ error: "未登录" }, { status: 401 });
   }

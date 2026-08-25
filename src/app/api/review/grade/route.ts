@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { getSessionUser } from "@/lib/server/auth";
+import { getExistingSessionUser } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { gradeAnswer, isBank } from "@/lib/server/questions";
 import {
@@ -42,7 +42,7 @@ function toDto(r: Record<string, unknown>): ReviewCardDto {
 }
 
 export async function POST(req: NextRequest) {
-  const user = await getSessionUser();
+  const user = await getExistingSessionUser();
   if (!user) {
     return NextResponse.json({ error: "未登录" }, { status: 401 });
   }
@@ -146,6 +146,13 @@ export async function POST(req: NextRequest) {
         graded.correct,
         new Date(now),
       ],
+    );
+
+    // 逐次评分日志（统计用）；与卡片写入同一 try 块，失败按 500 处理
+    await db.query(
+      `INSERT INTO review_logs (user_id, bank, question_key, grade, correct)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [user.id, bank, questionKey, grade, graded.correct],
     );
 
     return NextResponse.json({ correct: graded.correct, card: toDto(upserted.rows[0]) });

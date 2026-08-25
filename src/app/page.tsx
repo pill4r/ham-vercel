@@ -164,6 +164,9 @@ export default function Home() {
                 开始模拟考试
               </Link>
             </Button>
+            <Button asChild variant="ghost" className="text-muted-foreground">
+              <Link href="/stats">复习统计</Link>
+            </Button>
             <Bubble open={warnOpen} onOpenChange={setWarnOpen}>
               {warnText}
             </Bubble>

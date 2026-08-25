@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionUser } from "@/lib/server/auth";
+import { getExistingSessionUser } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { isBank } from "@/lib/server/questions";
 import { isAlgorithmId, type CardState, type Grade } from "@/lib/srs";
 import type { ReviewCardDto } from "@/types/review";
 
 export async function GET(req: NextRequest) {
-  const user = await getSessionUser();
+  const user = await getExistingSessionUser();
   if (!user) {
     return NextResponse.json({ error: "未登录" }, { status: 401 });
   }

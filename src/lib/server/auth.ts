@@ -2,6 +2,7 @@
 import bcrypt from "bcryptjs";
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
+import { getDb } from "@/lib/server/db";
 
 export const SESSION_COOKIE = "ham_session";
 const SESSION_TTL_DAYS = 30;
@@ -73,4 +74,21 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   const token = store.get(SESSION_COOKIE)?.value;
   if (!token) return null;
   return verifySessionToken(token);
+}
+
+// 会话有效且用户仍存在（JWT 无状态，注销账号后旧 token 在有效期内仍能通过签名校验，
+// 必须查库确认；用户已删除时按未登录处理）
+export async function getExistingSessionUser(): Promise<SessionUser | null> {
+  const user = await getSessionUser();
+  if (!user) return null;
+  try {
+    const db = getDb();
+    const { rows } = await db.query<{ id: string; email: string }>(
+      "SELECT id, email FROM users WHERE id = $1",
+      [user.id],
+    );
+    return rows[0] ?? null;
+  } catch {
+    return null;
+  }
 }

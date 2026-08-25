@@ -438,15 +438,18 @@ function ReviewClient() {
                 到期。
               </p>
             ) : null}
-            <div className="flex gap-3">
-              <Button asChild variant="outline">
-                <Link href="/">返回首页</Link>
-              </Button>
+            <div className="flex flex-wrap gap-3">
               {nextQueueCount > 0 ? (
                 <Button onClick={() => store.startSession()}>
                   再来一轮（{nextQueueCount} 张可复习）
                 </Button>
               ) : null}
+              <Button asChild variant="outline">
+                <Link href="/stats">查看统计</Link>
+              </Button>
+              <Button asChild variant="outline">
+                <Link href="/">返回首页</Link>
+              </Button>
             </div>
           </CardContent>
         </Card>

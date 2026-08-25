@@ -46,3 +46,12 @@ export async function apiPut<T>(url: string, body?: unknown): Promise<T> {
   });
   return parse<T>(res);
 }
+
+export async function apiDelete<T>(url: string, body?: unknown): Promise<T> {
+  const res = await fetch(url, {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return parse<T>(res);
+}
