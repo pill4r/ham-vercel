@@ -12,7 +12,6 @@ import { QuestionCard } from "@/components/exam/question-card";
 import { ExplanationCard } from "@/components/common/ExplanationCard";
 import { QuestionProgressHeader } from "@/components/common/question-progress-header";
 import { GradeButtons } from "@/components/review/GradeButtons";
-import { AlgorithmSelector } from "@/components/review/AlgorithmSelector";
 import { toDisplayQuestion } from "@/lib/option-order";
 import { useNoSiteFooter } from "@/hooks/useNoSiteFooter";
 import { loadQuestionsWithVersion } from "@/lib/load-questions";
@@ -24,10 +23,9 @@ import {
   loadCachedAlgorithm,
   loadCachedProgress,
   pendingGradeCount,
-  putSrsAlgorithm,
   setDailyNewLimit as persistDailyNewLimit,
 } from "@/lib/review-sync";
-import { ALGORITHMS, type AlgorithmId } from "@/lib/srs";
+import { ALGORITHMS } from "@/lib/srs";
 import type { GradeResponse, ReviewCardDto } from "@/types/review";
 import type { QuestionBankType, QuestionVersionId } from "@/types/question-bank";
 import { useAuthStore } from "@/store/auth";
@@ -165,21 +163,6 @@ function ReviewClient() {
     return () => window.removeEventListener("online", onOnline);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mergeCard]);
-
-  // 切换调度算法：服务端换算全部卡片后，重拉进度
-  const switchAlgorithm = useCallback(
-    async (algorithm: AlgorithmId) => {
-      await putSrsAlgorithm(algorithm);
-      useReviewStore.getState().setAlgorithm(algorithm);
-      try {
-        const fresh = await fetchProgress(bank);
-        useReviewStore.getState().setCards(fresh.cards);
-      } catch {
-        // 进度刷新失败不影响设置生效（下次进入页面会重新拉取）
-      }
-    },
-    [bank],
-  );
 
   // 键盘：答题时 1-9 选答案（按显示顺序）/ Enter 提交；评分时 1-4
   const currentQuestion = store.currentQuestion();
@@ -512,12 +495,6 @@ function ReviewClient() {
             </p>
           ) : null}
 
-          <AlgorithmSelector
-            algorithm={store.algorithm}
-            disabled={offlineMode}
-            onSwitch={switchAlgorithm}
-          />
-
           <div className="flex gap-3">
             <Button disabled={syncing || nextQueueCount === 0} onClick={() => store.startSession()}>
               {nextQueueCount > 0 ? `开始复习（${nextQueueCount} 张）` : "今日已复习完"}
@@ -543,7 +520,11 @@ function ReviewClient() {
           </div>
           <p className="text-xs text-muted-foreground">
             像 Anki 一样：提交答案自动判卷，再按「忘记 / 困难 / 一般 / 简单」评分， 当前算法（
-            {ALGORITHMS[store.algorithm].name}）会安排每道题下次出现的时间。
+            {ALGORITHMS[store.algorithm].name}）会安排每道题下次出现的时间， 可在
+            <Link href="/settings" className="underline underline-offset-2">
+              设置
+            </Link>
+            中更改。
           </p>
         </CardContent>
       </Card>
