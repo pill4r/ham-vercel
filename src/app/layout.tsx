@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
-import { PWAUpdatePrompt } from "@/components/common/PWAUpdatePrompt";
 import { ConditionalNavigation } from "@/components/common/ConditionalNavigation";
 import { ThemeProvider, ThemeScript } from "@/components/common/theme-provider";
 
@@ -83,7 +82,6 @@ export default function RootLayout({
             crossOrigin="anonymous"
             strategy="afterInteractive"
           />
-          <PWAUpdatePrompt />
           <ConditionalNavigation />
           <main className="flex-1">{children}</main>
           <footer className="mt-8 border-t bg-secondary/40">

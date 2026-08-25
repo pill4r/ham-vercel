@@ -40,6 +40,10 @@ const pwa = withPWA({
 	// 放在顶层会被静默忽略（上游仓库的历史问题）。
 	// @ts-expect-error 运行时支持 workboxOptions，但其类型定义 PWAConfig 缺少该字段
 	workboxOptions: {
+		// buildId 每次构建随机生成，会出现在 _buildManifest/_ssgManifest 的 URL 里，
+		// 导致源码不变时 sw.js 字节也变 → 浏览器误报“有新版本”。
+		// 排除这两个仅用于路由预取提示的小文件，让 sw.js 在无代码变更时保持稳定。
+		exclude: [/\/_buildManifest\.js$/, /\/_ssgManifest\.js$/],
 		runtimeCaching: [
 			{
 				// API 请求（认证/复习进度）不走任何缓存，避免读到过期进度
